@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FORGE — the word-weight game</title>
+<style>
+  :root {
+    --ink: #f4ead8;
+    --ink-dim: #c9b896;
+    --bg: #171310;
+    --panel: #241d17;
+    --panel-edge: #4a3a28;
+    --gold: #f2b234;
+    --gold-deep: #c98a1b;
+    --ember: #e4572e;
+    --leaf: #7fb069;
+    --tile: #3a2f22;
+    --tile-edge: #6b5636;
+    --tile-picked: #f2b234;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink);
+    font-family: Georgia, 'Times New Roman', serif; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 18px 14px 28px; }
+  #app { width: min(880px, 100%); }
+
+  header { display: flex; align-items: baseline; justify-content: space-between;
+    gap: 12px; border-bottom: 2px solid var(--panel-edge); padding-bottom: 10px; }
+  header h1 { margin: 0; font-size: 34px; letter-spacing: 4px; color: var(--gold); }
+  header h1 small { display: block; font-size: 12px; letter-spacing: 2px; color: var(--ink-dim); }
+  #hud { display: flex; gap: 18px; font-size: 15px; white-space: nowrap; }
+  #hud b { color: var(--gold); font-size: 19px; }
+
+  .panel { background: var(--panel); border: 1px solid var(--panel-edge);
+    border-radius: 12px; padding: 20px 22px; margin-top: 16px; }
+  h2 { margin: 0 0 8px; font-size: 24px; color: var(--gold); }
+  h3 { margin: 16px 0 6px; font-size: 16px; color: var(--gold); letter-spacing: 1px; }
+  p { margin: 8px 0; line-height: 1.55; font-size: 16px; }
+  .dim { color: var(--ink-dim); }
+  .twist { border-left: 4px solid var(--gold); padding: 4px 0 4px 14px; font-size: 17px; }
+  .weights { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .weights span { background: var(--tile); border: 1px solid var(--tile-edge);
+    border-radius: 6px; padding: 4px 8px; font-size: 14px; }
+  .weights span b { color: var(--gold); }
+  ol.rules { margin: 8px 0; padding-left: 22px; line-height: 1.7; font-size: 16px; }
+  kbd { background: var(--tile); border: 1px solid var(--tile-edge); border-bottom-width: 3px;
+    border-radius: 5px; padding: 1px 7px; font-family: inherit; font-size: 14px; }
+
+  button { font-family: inherit; cursor: pointer; border-radius: 9px; border: 1px solid var(--tile-edge);
+    background: var(--tile); color: var(--ink); font-size: 16px; padding: 10px 18px; }
+  button:hover { border-color: var(--gold); }
+  button.primary { background: var(--gold); border-color: var(--gold-deep);
+    color: #241a05; font-weight: bold; font-size: 18px; padding: 12px 26px; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+
+  /* --- play screen --- */
+  #target { text-align: center; }
+  #target .label { font-size: 14px; letter-spacing: 3px; color: var(--ink-dim); }
+  #targetWeight { font-size: 58px; line-height: 1.05; color: var(--gold); font-weight: bold; }
+  #target .clue { font-size: 15px; color: var(--ink-dim); }
+  #clock { height: 8px; background: #33291d; border-radius: 4px; margin-top: 12px; overflow: hidden; }
+  #clockFill { height: 100%; background: var(--leaf); border-radius: 4px; }
+  #clockFill.low { background: var(--ember); }
+  #clockLabel { font-size: 13px; color: var(--ink-dim); margin-top: 4px; }
+
+  #pickedWord { min-height: 64px; text-align: center; font-size: 40px; letter-spacing: 10px;
+    font-weight: bold; margin: 14px 0 4px; }
+  #pickedWord .empty { color: var(--ink-dim); font-size: 20px; letter-spacing: 2px; }
+  #meterWrap { position: relative; height: 22px; background: #33291d; border-radius: 11px; margin: 8px 0 2px; }
+  #meterFill { height: 100%; background: var(--gold); border-radius: 11px; width: 0; }
+  #meterFill.over { background: var(--ember); }
+  #meterFill.exact { background: var(--leaf); }
+  #meterMark { position: absolute; top: -4px; bottom: -4px; width: 3px; background: #fff; }
+  #meterLabel { display: flex; justify-content: space-between; font-size: 14px; color: var(--ink-dim); }
+  #meterLabel b { color: var(--ink); }
+
+  #rack { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+  .tile { width: 62px; height: 62px; font-size: 30px; font-weight: bold; padding: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .tile small { font-size: 11px; font-weight: normal; color: var(--ink-dim); }
+  .tile.picked { background: var(--tile-picked); border-color: #fff; color: #241a05; transform: translateY(-6px); }
+  .tile.picked small { color: #5a430c; }
+
+  #feedback { min-height: 30px; text-align: center; font-size: 18px; margin-top: 14px; }
+  #feedback.bad { color: var(--ember); }
+  #feedback.good { color: var(--leaf); }
+
+  .big-word { font-size: 44px; letter-spacing: 8px; font-weight: bold; color: var(--gold);
+    text-align: center; margin: 6px 0; }
+  .points { font-size: 22px; text-align: center; }
+  .points b { color: var(--gold); }
+  .word-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+  .word-list span { background: var(--tile); border: 1px solid var(--tile-edge);
+    border-radius: 6px; padding: 5px 10px; font-size: 15px; letter-spacing: 2px; }
+  .center { text-align: center; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>FORGE<small>THE WORD-WEIGHT GAME</small></h1>
+    <div id="hud">
+      <span>Score <b id="hudScore">0</b></span>
+      <span>Streak <b id="hudStreak">0</b></span>
+      <span>Round <b id="hudRound">–</b></span>
+    </div>
+  </header>
+  <main id="screen"></main>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
